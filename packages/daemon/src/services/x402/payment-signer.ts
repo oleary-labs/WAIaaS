@@ -39,7 +39,7 @@ import {
   TOKEN_PROGRAM_ADDRESS,
 } from '@solana-program/token';
 import { parseCaip2, WAIaaSError } from '@waiaas/core';
-import type { PaymentRequirements } from '@waiaas/core';
+import type { PaymentRequirements, ISigner, SignerPrincipal } from '@waiaas/core';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -191,6 +191,93 @@ export async function signPayment(
       keyStore.releaseKey(privateKey);
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// signPaymentWithSigner -- ISigner-based payment signing (Signet POC)
+// ---------------------------------------------------------------------------
+
+/**
+ * Sign a payment using an ISigner (no raw key access).
+ *
+ * Same logic as signPayment but delegates signing to ISigner.signHex()
+ * with a structured evm-typed-data payload. The signer handles key
+ * management (Signet threshold signing or local keystore).
+ */
+export async function signPaymentWithSigner(
+  requirements: PaymentRequirements,
+  signer: ISigner,
+  walletId: string,
+  walletAddress: string,
+  principal: SignerPrincipal,
+  signerKeyRef?: string,
+): Promise<Record<string, unknown>> {
+  const { namespace } = parseCaip2(requirements.network);
+
+  if (namespace !== 'eip155') {
+    throw new WAIaaSError('X402_UNSUPPORTED_SCHEME', {
+      message: `ISigner x402 payment only supports EVM chains (got namespace: ${namespace})`,
+    });
+  }
+
+  const { reference: chainIdStr } = parseCaip2(requirements.network);
+  const chainId = parseInt(chainIdStr, 10);
+
+  const extra = requirements.extra as Record<string, unknown> | undefined;
+  const domainName = (extra?.name as string) ?? USDC_DOMAINS[requirements.network]?.name;
+  const domainVersion = (extra?.version as string) ?? USDC_DOMAINS[requirements.network]?.version;
+  if (!domainName || !domainVersion) {
+    throw new WAIaaSError('X402_UNSUPPORTED_SCHEME', {
+      message: `No EIP-712 domain (name/version) for network: ${requirements.network}`,
+    });
+  }
+
+  const nonce = `0x${randomBytes(32).toString('hex')}` as Hex;
+  const validBefore = BigInt(Math.floor(Date.now() / 1000) + 300);
+
+  const signature = await signer.signHex(
+    {
+      walletId,
+      signerKeyRef,
+      payload: {
+        kind: 'evm-typed-data',
+        domain: {
+          name: domainName,
+          version: domainVersion,
+          chainId,
+          verifyingContract: requirements.asset,
+        },
+        types: TRANSFER_WITH_AUTHORIZATION_TYPES as unknown as Record<string, Array<{ name: string; type: string }>>,
+        primaryType: 'TransferWithAuthorization',
+        message: {
+          from: walletAddress,
+          to: requirements.payTo,
+          value: BigInt(requirements.amount),
+          validAfter: 0n,
+          validBefore,
+          nonce,
+        },
+      },
+    },
+    principal,
+  );
+
+  return {
+    x402Version: 2,
+    resource: { url: '' },
+    accepted: requirements,
+    payload: {
+      signature,
+      authorization: {
+        from: walletAddress,
+        to: requirements.payTo,
+        value: requirements.amount,
+        validAfter: '0',
+        validBefore: validBefore.toString(),
+        nonce,
+      },
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------

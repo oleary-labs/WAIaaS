@@ -867,6 +867,7 @@ export function createApp(deps: CreateAppDeps = {}): OpenAPIHono {
       adapterPool: deps.adapterPool ?? null,
       settingsService: deps.settingsService,
       eventBus: deps.eventBus,
+      signer: deps.signer,
     }));
   }
 

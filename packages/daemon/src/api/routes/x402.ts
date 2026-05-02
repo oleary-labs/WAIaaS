@@ -35,7 +35,7 @@ import { evaluateX402Domain } from '../../services/x402/x402-domain-policy.js';
 import { resolveX402UsdAmount } from '../../services/x402/x402-usd-resolver.js';
 import { parse402Response, selectPaymentRequirement } from '../../services/x402/x402-handler.js';
 import { validateUrlSafety, safeFetchWithRedirects } from '../../services/x402/ssrf-guard.js';
-import { signPayment } from '../../services/x402/payment-signer.js';
+import { signPayment, signPaymentWithSigner } from '../../services/x402/payment-signer.js';
 import type { NotificationService } from '../../notifications/notification-service.js';
 import type { SettingsService } from '../../infrastructure/settings/settings-service.js';
 import { buildErrorResponses, openApiValidationHook } from './openapi-schemas.js';
@@ -76,6 +76,8 @@ export interface X402RouteDeps {
   adapterPool: AdapterPool | null;
   settingsService?: SettingsService;
   eventBus?: EventBus;
+  /** ISigner for Signet-backed signing (POC). Falls back to keyStore when absent. */
+  signer?: import('@waiaas/core').ISigner;
 }
 
 // ---------------------------------------------------------------------------
@@ -436,14 +438,28 @@ export function x402Routes(deps: X402RouteDeps): OpenAPIHono {
     // -----------------------------------------------------------------------
 
     try {
-      // C1. Sign payment
-      const paymentPayload = await signPayment(
-        selected,
-        deps.keyStore,
-        walletId,
-        wallet.publicKey,
-        deps.passwordRef?.password ?? deps.masterPassword,
-      );
+      // C1. Sign payment — use ISigner when available (Signet), else local keystore
+      let paymentPayload: Record<string, unknown>;
+      if (deps.signer) {
+        const authHeader = c.req.header('Authorization');
+        const idToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
+        paymentPayload = await signPaymentWithSigner(
+          selected,
+          deps.signer,
+          walletId,
+          wallet.publicKey,
+          { delegationToken: idToken, masterPassword: deps.passwordRef?.password ?? deps.masterPassword },
+          (wallet as Record<string, unknown>).signerKey as string | undefined,
+        );
+      } else {
+        paymentPayload = await signPayment(
+          selected,
+          deps.keyStore,
+          walletId,
+          wallet.publicKey,
+          deps.passwordRef?.password ?? deps.masterPassword,
+        );
+      }
 
       // Fill resource.url in the payment payload
       paymentPayload.resource = { url: body.url };
