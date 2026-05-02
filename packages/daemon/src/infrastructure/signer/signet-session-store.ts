@@ -24,7 +24,9 @@ export class SignetSessionStore {
    * Flow: generate session keypair → ZK prove via bundler → auth with nodes.
    */
   async authenticate(idToken: string): Promise<SignetSession> {
+    console.log(`[signet] Authenticating session (ZK prove → node auth)...`);
     const session = await createSignetSession(this.config, idToken);
+    console.log(`[signet] Session created for sub=${session.claims.sub}`);
     this.sessions.set(session.claims.sub, session);
     return session;
   }

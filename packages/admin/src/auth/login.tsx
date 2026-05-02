@@ -192,7 +192,10 @@ export function Login() {
             }} />
             <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
           </div>
-          <p style={styles.subtitle}>
+          <p style={{
+            ...styles.subtitle,
+            ...(oauthLoading.value ? { color: '#f59e0b', fontWeight: 'var(--font-weight-medium)' } : {}),
+          }}>
             {oauthLoading.value
               ? (oauthStatus.value || 'Completing sign in...')
               : 'Reconnecting...'}

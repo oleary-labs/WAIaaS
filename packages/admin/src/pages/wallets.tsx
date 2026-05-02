@@ -803,7 +803,7 @@ function WalletDetailView({ id }: { id: string }) {
           </DetailRow>
           <DetailRow label="Account Type">
             <Badge variant={wallet.value.accountType === 'smart' ? 'info' : 'default'}>
-              {wallet.value.accountType === 'smart' ? 'Smart Account' : 'EOA'}
+              {wallet.value.accountType === 'smart' ? 'Smart Account' : 'EOA (Signet)'}
             </Badge>
           </DetailRow>
           {wallet.value.accountType === 'smart' && wallet.value.factoryAddress?.toLowerCase() === SOLADY_FACTORY_ADDRESS.toLowerCase() && (
@@ -3119,7 +3119,7 @@ function WalletListContent() {
       key: 'accountType',
       header: 'Type',
       render: (a: any) => {
-        if (a.accountType !== 'smart') return <Badge variant="default">EOA</Badge>;
+        if (a.accountType !== 'smart') return <Badge variant="default">EOA (Signet)</Badge>;
         const isDeprecated = a.factoryAddress?.toLowerCase() === SOLADY_FACTORY_ADDRESS.toLowerCase();
         if (isDeprecated) {
           return <Badge variant="danger">Deprecated</Badge>;
@@ -3272,7 +3272,7 @@ function WalletListContent() {
               value={formAccountType.value}
               onChange={(v) => { formAccountType.value = v as string; }}
               options={[
-                { label: 'EOA (Standard)', value: 'eoa' },
+                { label: 'EOA (Signet)', value: 'eoa' },
                 { label: 'Smart Account (ERC-4337)', value: 'smart' },
               ]}
             />

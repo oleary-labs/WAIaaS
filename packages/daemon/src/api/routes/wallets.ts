@@ -559,16 +559,22 @@ export function walletCrudRoutes(deps: WalletCrudRouteDeps): OpenAPIHono {
 
     if (deps.signer) {
       // Signet-backed: create a FROST sub-key under the user's OAuth identity.
-      // The principal carries the id_token from the OAuth session.
       const authHeader = c.req.header('Authorization');
       const idToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
       const curve = chain === 'solana' ? 'ed25519' as const : 'secp256k1' as const;
-      const result = await deps.signer.createKey(
-        { walletId: id, chain, network, curve },
-        { delegationToken: idToken, masterPassword: currentPassword },
-      );
-      publicKey = result.publicKey;
-      signerKeyRef = result.signerKeyRef;
+      console.log(`[wallets] Creating Signet key: chain=${chain} curve=${curve} walletId=${id}`);
+      try {
+        const result = await deps.signer.createKey(
+          { walletId: id, chain, network, curve },
+          { delegationToken: idToken, masterPassword: currentPassword },
+        );
+        publicKey = result.publicKey;
+        signerKeyRef = result.signerKeyRef;
+        console.log(`[wallets] Signet key created: keyId=${signerKeyRef} address=${publicKey}`);
+      } catch (err) {
+        console.error(`[wallets] Signet createKey failed:`, (err as Error).message);
+        throw err;
+      }
     } else {
       const result = await deps.keyStore.generateKeyPair(
         id,

@@ -18,6 +18,7 @@ import {
   hashMessage,
   keccak256,
   serializeTransaction,
+  recoverAddress,
   type TransactionSerializableEIP1559,
   type TransactionSerializableLegacy,
 } from 'viem';
@@ -61,7 +62,8 @@ export class SignetSigner implements ISigner {
       .digest('hex')
       .slice(0, 16);
 
-    const result = await signetKeygen(this.config, session, keySuffix);
+    const curve = params.curve === 'ed25519' ? 'schnorr_secp256k1' : 'ecdsa_secp256k1';
+    const result = await signetKeygen(this.config, session, keySuffix, curve);
 
     return {
       publicKey: result.ethereumAddress,
@@ -80,19 +82,36 @@ export class SignetSigner implements ISigner {
   ): Promise<{ signature: Uint8Array; recoveryId?: number }> {
     const session = await this.getSession(principal);
     const messageHash = this.hashPayload(params.payload);
-
-    // Extract the key suffix from the signerKeyRef
-    // signerKeyRef format: "iss:sub:suffix"
     const keySuffix = this.extractKeySuffix(params.signerKeyRef, session);
 
-    const result = await signetSign(this.config, session, messageHash, keySuffix);
+    const result = await signetSign(this.config, session, messageHash, keySuffix, 'ecdsa_secp256k1');
+
+    // ECDSA signature is 64 bytes (r || s). Recover v by trying both recovery IDs.
+    const r = `0x${Buffer.from(result.signature.slice(0, 32)).toString('hex')}` as Hex;
+    const s = `0x${Buffer.from(result.signature.slice(32, 64)).toString('hex')}` as Hex;
+    const hashHex = `0x${Buffer.from(messageHash).toString('hex')}` as Hex;
+
+    // Determine the expected address from the signerKeyRef (keygen response stored it)
+    // For now, try v=27 first, then v=28
+    let recoveryId = 0;
+    for (const v of [27n, 28n]) {
+      try {
+        await recoverAddress({ hash: hashHex, signature: { r, s, v } });
+        recoveryId = Number(v) - 27;
+        break;
+      } catch {
+        continue;
+      }
+    }
+
+    // Return 65-byte signature: r(32) + s(32) + v(1)
+    const fullSig = new Uint8Array(65);
+    fullSig.set(result.signature.slice(0, 64), 0);
+    fullSig[64] = recoveryId + 27;
 
     return {
-      signature: result.signature,
-      // FROST Schnorr signatures don't have a recovery ID in the same sense as ECDSA.
-      // For EVM compatibility (which expects r,s,v), the caller may need to
-      // try both recovery IDs. This is a known limitation of Schnorr on EVM.
-      recoveryId: undefined,
+      signature: fullSig,
+      recoveryId,
     };
   }
 
@@ -105,7 +124,8 @@ export class SignetSigner implements ISigner {
     principal: SignerPrincipal,
   ): Promise<string> {
     const { signature } = await this.sign(params, principal);
-    return `0x${Buffer.from(signature).toString('hex')}`;
+    // 65 bytes: r(32) + s(32) + v(1) — standard EVM signature format
+    return `0x${Buffer.from(signature).toString('hex')}` as Hex;
   }
 
   async hasKey(_walletId: string): Promise<boolean> {

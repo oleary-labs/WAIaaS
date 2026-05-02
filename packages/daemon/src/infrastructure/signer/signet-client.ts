@@ -139,6 +139,7 @@ export async function signetKeygen(
   config: SignetConfig,
   session: SignetSession,
   keySuffix?: string,
+  curve: 'ecdsa_secp256k1' | 'schnorr_secp256k1' = 'ecdsa_secp256k1',
 ): Promise<KeygenResult> {
   const request = await buildSignedRequest(
     session,
@@ -150,7 +151,7 @@ export async function signetKeygen(
   const res = await fetch(`${nodeUrl}/v1/keygen`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
+    body: JSON.stringify({ ...request, curve }),
   });
 
   if (res.status === 409) {
@@ -191,6 +192,7 @@ export async function signetSign(
   session: SignetSession,
   messageHash: Uint8Array,
   keySuffix?: string,
+  curve: 'ecdsa_secp256k1' | 'schnorr_secp256k1' = 'ecdsa_secp256k1',
 ): Promise<SignResult> {
   const request = await buildSignedSignRequest(
     session,
@@ -203,7 +205,7 @@ export async function signetSign(
   const res = await fetch(`${nodeUrl}/v1/sign`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
+    body: JSON.stringify({ ...request, curve }),
   });
 
   if (!res.ok) {
@@ -211,9 +213,11 @@ export async function signetSign(
     throw new Error(`Signet sign failed: ${res.status} — ${body}`);
   }
 
-  const data = await res.json() as { signature: string };
+  const data = await res.json() as { signature: string; ecdsa_signature?: string };
+  // Prefer ecdsa_signature (64-byte r||s) over signature (which may be Schnorr)
+  const sigHex = data.ecdsa_signature ?? data.signature;
   return {
-    signature: hexToBytes(data.signature),
+    signature: hexToBytes(sigHex),
   };
 }
 
