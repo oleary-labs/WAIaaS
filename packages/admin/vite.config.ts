@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => {
       // Layer 3: Build-time dead code elimination for Desktop-only code
       // Usage: if (__DESKTOP__) { ... } -- stripped from browser builds
       __DESKTOP__: isDesktop,
+      // Google OAuth Client ID for Signet POC
+      '__WAIAAS_GOOGLE_CLIENT_ID__': JSON.stringify(process.env.WAIAAS_GOOGLE_CLIENT_ID ?? ''),
     },
     build: {
       outDir: 'dist',

@@ -34,6 +34,17 @@ export type {
 export type { IChainAdapter, INftApprovalQuery } from './IChainAdapter.js';
 export { hasNftApprovalQuery } from './IChainAdapter.js';
 export type { ILocalKeyStore } from './ILocalKeyStore.js';
+export type {
+  ISigner,
+  SignPayload,
+  SignerPrincipal,
+  Eip712Domain,
+  EvmTransactionPayload,
+  EvmPersonalMessagePayload,
+  EvmTypedDataPayload,
+  SolanaTxPayload,
+  SolanaMessagePayload,
+} from './ISigner.js';
 export type { IPolicyEngine, PolicyEvaluation } from './IPolicyEngine.js';
 export type { INotificationChannel, NotificationPayload } from './INotificationChannel.js';
 

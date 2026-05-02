@@ -1,4 +1,8 @@
 export const API = {
+  // OAuth
+  AUTH_TOKEN: '/v1/auth/token',
+  AUTH_SESSION: '/v1/auth/session',
+  // Admin
   ADMIN_STATUS: '/v1/admin/status',
   ADMIN_KILL_SWITCH: '/v1/admin/kill-switch',
   ADMIN_KILL_SWITCH_ESCALATE: '/v1/admin/kill-switch/escalate',

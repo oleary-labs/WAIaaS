@@ -1433,6 +1433,14 @@ export async function startDaemon(state: DaemonState, dataDir: string, masterPas
         signerRegistry,
         contractNameRegistry: state.contractNameRegistry ?? undefined,
         positionTracker: state.positionTracker ?? undefined,
+        // Signet POC: Google OAuth config from environment
+        oauth: process.env.WAIAAS_GOOGLE_CLIENT_ID && process.env.WAIAAS_GOOGLE_CLIENT_SECRET
+          ? {
+              googleClientId: process.env.WAIAAS_GOOGLE_CLIENT_ID,
+              googleClientSecret: process.env.WAIAAS_GOOGLE_CLIENT_SECRET,
+              redirectUri: process.env.WAIAAS_GOOGLE_REDIRECT_URI ?? 'http://localhost:5173/auth/callback',
+            }
+          : undefined,
       });
 
       const hostname = state._config!.daemon.hostname;

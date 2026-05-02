@@ -36,6 +36,36 @@ export interface MasterAuthDeps {
 
 export function createMasterAuth(deps: MasterAuthDeps) {
   return createMiddleware(async (c, next) => {
+    // POC: Accept OAuth Bearer token as alternative to master password.
+    // In OAuth mode, the id_token serves as admin auth. We decode (but don't
+    // cryptographically verify — POC simplification) and check for a valid sub claim.
+    const authHeader = c.req.header('Authorization');
+    if (authHeader?.startsWith('Bearer ')) {
+      const idToken = authHeader.slice(7);
+      try {
+        const parts = idToken.split('.');
+        if (parts.length === 3) {
+          const payload = JSON.parse(
+            Buffer.from(parts[1]!, 'base64url').toString('utf-8'),
+          ) as { sub?: string; iss?: string; exp?: number };
+          if (payload.sub && payload.iss) {
+            // Check expiry
+            if (payload.exp && payload.exp * 1000 < Date.now()) {
+              throw new WAIaaSError('INVALID_MASTER_PASSWORD', {
+                message: 'OAuth token expired',
+              });
+            }
+            // Valid OAuth session — allow through
+            await next();
+            return;
+          }
+        }
+      } catch (e) {
+        if (e instanceof WAIaaSError) throw e;
+        // Fall through to master password check
+      }
+    }
+
     const password = c.req.header('X-Master-Password');
 
     if (!password) {

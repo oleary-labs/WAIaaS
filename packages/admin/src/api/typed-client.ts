@@ -1,7 +1,7 @@
 import createClient from 'openapi-fetch';
 import type { paths } from './types.generated';
 import type { Middleware } from 'openapi-fetch';
-import { masterPassword, logout, resetInactivityTimer } from '../auth/store';
+import { masterPassword, idToken, authMode, logout, resetInactivityTimer } from '../auth/store';
 
 // Re-export ApiError from existing client (no duplication)
 export { ApiError } from './client';
@@ -20,7 +20,9 @@ export function createTypedClient(customFetch?: typeof globalThis.fetch) {
   // Request middleware: inject auth header and content type
   client.use({
     onRequest({ request }) {
-      if (masterPassword.value !== null) {
+      if (authMode.value === 'oauth' && idToken.value) {
+        request.headers.set('Authorization', `Bearer ${idToken.value}`);
+      } else if (masterPassword.value !== null) {
         request.headers.set('X-Master-Password', masterPassword.value);
       }
       if (!request.headers.has('Content-Type')) {

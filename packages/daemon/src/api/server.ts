@@ -122,6 +122,7 @@ import { actionRoutes } from './routes/actions.js';
 import { adminActionRoutes } from './routes/admin-actions.js';
 import { x402Routes } from './routes/x402.js';
 import { wcRoutes, wcSessionRoutes } from './routes/wc.js';
+import { authRoutes } from './routes/auth.js';
 import { DatabasePolicyEngine } from '../pipeline/database-policy-engine.js';
 
 export interface CreateAppDeps {
@@ -180,6 +181,8 @@ export interface CreateAppDeps {
   contractNameRegistry?: import('@waiaas/core').ContractNameRegistry;
   /** #455: PositionTracker for on-demand sync after action execution */
   positionTracker?: import('../services/defi/position-tracker.js').PositionTracker;
+  /** Google OAuth config for Signet POC */
+  oauth?: { googleClientId: string; googleClientSecret: string; redirectUri: string };
 }
 
 /**
@@ -543,6 +546,11 @@ export function createApp(deps: CreateAppDeps = {}): OpenAPIHono {
 
   // Register nonce route (public, no auth required)
   app.route('/v1', nonceRoutes());
+
+  // Register OAuth auth routes (public, no auth required — Signet POC)
+  if (deps.oauth) {
+    app.route('/v1/auth', authRoutes({ oauth: deps.oauth }));
+  }
 
   // Register skills route (public, no auth required -- AI agent skill references)
   app.route('/v1', skillsRoutes());

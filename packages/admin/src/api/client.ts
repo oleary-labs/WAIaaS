@@ -1,4 +1,4 @@
-import { masterPassword, logout, resetInactivityTimer } from '../auth/store';
+import { masterPassword, idToken, authMode, logout, resetInactivityTimer } from '../auth/store';
 
 export class ApiError extends Error {
   constructor(
@@ -17,7 +17,9 @@ export async function apiCall<T>(path: string, options?: RequestInit): Promise<T
     ...(options?.headers as Record<string, string>),
   };
 
-  if (masterPassword.value !== null) {
+  if (authMode.value === 'oauth' && idToken.value) {
+    headers['Authorization'] = `Bearer ${idToken.value}`;
+  } else if (masterPassword.value !== null) {
     headers['X-Master-Password'] = masterPassword.value;
   }
 

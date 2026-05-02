@@ -17,6 +17,9 @@ coverage/
 .env.local
 .env.*.local
 
+# OAuth client secrets
+client_secret_*.json
+
 # OS
 .DS_Store
 Thumbs.db
