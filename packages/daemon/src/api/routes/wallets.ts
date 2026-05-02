@@ -25,6 +25,7 @@ import { generateId } from '../../infrastructure/database/id.js';
 import { insertAuditLog } from '../../infrastructure/database/audit-helper.js';
 import type { MasterPasswordRef } from '../middleware/master-auth.js';
 import type { LocalKeyStore } from '../../infrastructure/keystore/keystore.js';
+import type { ISigner } from '@waiaas/core';
 import type { DaemonConfig } from '../../infrastructure/config/loader.js';
 import type { NotificationService } from '../../notifications/notification-service.js';
 import type { JwtSecretManager, JwtPayload } from '../../infrastructure/jwt/index.js';
@@ -88,6 +89,8 @@ export interface WalletCrudRouteDeps {
   walletAppService?: WalletAppService;
   /** SmartAccountService for ERC-4337 CREATE2 address prediction. Optional for backward compat. */
   smartAccountService?: SmartAccountService;
+  /** ISigner for Signet-backed key creation (POC). Falls back to keyStore when absent. */
+  signer?: ISigner;
 }
 
 // ---------------------------------------------------------------------------
@@ -549,18 +552,36 @@ export function walletCrudRoutes(deps: WalletCrudRouteDeps): OpenAPIHono {
     // Generate wallet ID
     const id = generateId();
 
-    // Generate key pair via keystore (EOA signer for both EOA and smart accounts)
+    // Generate key pair — use Signet signer if available, otherwise local keystore
     const currentPassword = deps.passwordRef?.password ?? deps.masterPassword;
-    const { publicKey } = await deps.keyStore.generateKeyPair(
-      id,
-      chain,
-      network,
-      currentPassword,
-    );
+    let publicKey: string;
+    let signerKeyRef: string | null = null;
+
+    if (deps.signer) {
+      // Signet-backed: create a FROST sub-key under the user's OAuth identity.
+      // The principal carries the id_token from the OAuth session.
+      const authHeader = c.req.header('Authorization');
+      const idToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : undefined;
+      const curve = chain === 'solana' ? 'ed25519' as const : 'secp256k1' as const;
+      const result = await deps.signer.createKey(
+        { walletId: id, chain, network, curve },
+        { delegationToken: idToken, masterPassword: currentPassword },
+      );
+      publicKey = result.publicKey;
+      signerKeyRef = result.signerKeyRef;
+    } else {
+      const result = await deps.keyStore.generateKeyPair(
+        id,
+        chain,
+        network,
+        currentPassword,
+      );
+      publicKey = result.publicKey;
+    }
 
     // Smart account: predict CREATE2 address using the EOA signer
     let walletPublicKey = publicKey;
-    let signerKey: string | null = null;
+    let signerKey: string | null = signerKeyRef;
     let deployed = true;
     let entryPoint: string | null = null;
     let factoryAddress: string | null = null;

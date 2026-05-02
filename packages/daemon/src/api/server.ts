@@ -183,6 +183,10 @@ export interface CreateAppDeps {
   positionTracker?: import('../services/defi/position-tracker.js').PositionTracker;
   /** Google OAuth config for Signet POC */
   oauth?: { googleClientId: string; googleClientSecret: string; redirectUri: string };
+  /** ISigner for Signet-backed key management (POC) */
+  signer?: import('@waiaas/core').ISigner;
+  /** Signet session store — shared between auth routes and signer (POC) */
+  signetSessionStore?: import('../infrastructure/signer/signet-session-store.js').SignetSessionStore;
 }
 
 /**
@@ -549,7 +553,10 @@ export function createApp(deps: CreateAppDeps = {}): OpenAPIHono {
 
   // Register OAuth auth routes (public, no auth required — Signet POC)
   if (deps.oauth) {
-    app.route('/v1/auth', authRoutes({ oauth: deps.oauth }));
+    app.route('/v1/auth', authRoutes({
+      oauth: deps.oauth,
+      signetSessionStore: deps.signetSessionStore,
+    }));
   }
 
   // Register skills route (public, no auth required -- AI agent skill references)
@@ -583,6 +590,7 @@ export function createApp(deps: CreateAppDeps = {}): OpenAPIHono {
           ? new WalletAppService(deps.sqlite)
           : undefined,
         smartAccountService: deps.smartAccountService,
+        signer: deps.signer,
       }),
     );
   }

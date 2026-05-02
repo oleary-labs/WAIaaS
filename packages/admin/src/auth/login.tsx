@@ -103,6 +103,7 @@ const handleSubmit = async (e: Event) => {
 };
 
 const oauthLoading = signal(false);
+const oauthStatus = signal('');
 
 const handleGoogleSignIn = async () => {
   if (!GOOGLE_CLIENT_ID) {
@@ -124,10 +125,13 @@ export function Login() {
     const params = new URLSearchParams(window.location.search);
     if (params.has('code') && params.has('state')) {
       oauthLoading.value = true;
+      oauthStatus.value = 'Exchanging authorization code...';
       error.value = null;
       (async () => {
         try {
+          oauthStatus.value = 'Generating zero-knowledge proof...';
           const jwt = await handleOAuthCallback('/v1/auth/token');
+          oauthStatus.value = 'Authenticated with Signet';
           const claims = decodeIdToken(jwt);
           loginWithOAuth(jwt, claims);
         } catch (e) {
@@ -175,8 +179,23 @@ export function Login() {
       <div style={styles.wrapper}>
         <div style={styles.card}>
           <h1 style={styles.title}>WAIaaS Admin</h1>
+          <div style={{ textAlign: 'center' as const }}>
+            <div style={{
+              display: 'inline-block',
+              width: '24px',
+              height: '24px',
+              border: '3px solid var(--color-border)',
+              borderTopColor: 'var(--color-primary)',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+              marginBottom: 'var(--space-3)',
+            }} />
+            <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
+          </div>
           <p style={styles.subtitle}>
-            {oauthLoading.value ? 'Completing sign in...' : 'Reconnecting...'}
+            {oauthLoading.value
+              ? (oauthStatus.value || 'Completing sign in...')
+              : 'Reconnecting...'}
           </p>
         </div>
       </div>

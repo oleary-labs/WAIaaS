@@ -45,6 +45,7 @@
   "dependencies": {
     "@hono/node-server": "^1.19.10",
     "@hono/zod-openapi": "^0.19.10",
+    "@noble/secp256k1": "^3.1.0",
     "@solana-program/token": "^0.10.0",
     "@solana/kit": "^6.0.1",
     "@waiaas/actions": "workspace:*",

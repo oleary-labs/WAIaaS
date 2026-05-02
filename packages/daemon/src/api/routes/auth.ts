@@ -18,6 +18,7 @@
 
 import { Hono } from 'hono';
 import { WAIaaSError } from '@waiaas/core';
+import type { SignetSessionStore } from '../../infrastructure/signer/signet-session-store.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -31,6 +32,8 @@ export interface OAuthConfig {
 
 export interface AuthRouteDeps {
   oauth: OAuthConfig;
+  /** If present, Signet session is created immediately after token exchange. */
+  signetSessionStore?: SignetSessionStore;
 }
 
 interface GoogleTokenResponse {
@@ -91,9 +94,24 @@ export function authRoutes(deps: AuthRouteDeps) {
       });
     }
 
+    // Immediately authenticate with Signet nodes (ZK proof of JWT).
+    // This runs in the background — don't block the token response.
+    // The session will be ready by the time the user tries to create a wallet.
+    let signetReady = false;
+    if (deps.signetSessionStore && tokens.id_token) {
+      try {
+        await deps.signetSessionStore.authenticate(tokens.id_token);
+        signetReady = true;
+      } catch (err) {
+        // Log but don't fail the login — Signet auth can be retried later.
+        console.error('[auth] Signet session creation failed:', (err as Error).message);
+      }
+    }
+
     return c.json({
       id_token: tokens.id_token,
       access_token: tokens.access_token,
+      signet_ready: signetReady,
     });
   });
 

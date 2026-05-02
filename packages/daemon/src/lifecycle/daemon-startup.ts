@@ -1441,6 +1441,22 @@ export async function startDaemon(state: DaemonState, dataDir: string, masterPas
               redirectUri: process.env.WAIAAS_GOOGLE_REDIRECT_URI ?? 'http://localhost:5173/auth/callback',
             }
           : undefined,
+        // Signet POC: shared session store + signer when devnet config is present
+        ...(process.env.SIGNET_GROUP_ID && process.env.SIGNET_NODE_URLS && process.env.SIGNET_BUNDLER_URL
+          ? await (async () => {
+              const { SignetSigner, SignetSessionStore } = await import('../infrastructure/signer/index.js');
+              const signetConfig = {
+                groupId: process.env.SIGNET_GROUP_ID!,
+                nodeUrls: process.env.SIGNET_NODE_URLS!.split(','),
+                bundlerUrl: process.env.SIGNET_BUNDLER_URL!,
+              };
+              const signetSessionStore = new SignetSessionStore(signetConfig);
+              return {
+                signer: new SignetSigner(signetConfig, signetSessionStore),
+                signetSessionStore,
+              };
+            })()
+          : {}),
       });
 
       const hostname = state._config!.daemon.hostname;
